@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YM Pets & Aquarium</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0e;
+    --surface: #080f14;
+    --glass: rgba(255,255,255,0.03);
+    --border: rgba(255,255,255,0.07);
+    --water: #00c8ff;
+    --foam: #a8e6f0;
+    --gold: #c9a84c;
+    --text: #e8f4f8;
+    --muted: rgba(232,244,248,0.4);
+    --accent: #00e5ff;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* ── CURSOR ── */
+  #cursor {
+    position: fixed; width: 10px; height: 10px;
+    background: var(--accent); border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%,-50%);
+    transition: transform 0.1s, width 0.3s, height 0.3s, background 0.3s;
+    mix-blend-mode: screen;
+  }
+  #cursor-ring {
+    position: fixed; width: 36px; height: 36px;
+    border: 1px solid rgba(0,229,255,0.4); border-radius: 50%;
+    pointer-events: none; z-index: 9998;
+    transform: translate(-50%,-50%);
+    transition: transform 0.18s ease-out, width 0.3s, height 0.3s;
+  }
+  body:has(a:hover) #cursor, body:has(button:hover) #cursor { width: 20px; height: 20px; background: var(--gold); }
+  body:has(a:hover) #cursor-ring, body:has(button:hover) #cursor-ring { width: 56px; height: 56px; border-color: rgba(201,168,76,0.5); }
+
+  /* ── CANVAS ── */
+  #ocean-canvas {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: 0; pointer-events: none; opacity: 0.35;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; width: 100%; z-index: 100;
+    padding: 28px 48px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.4s, background 0.4s, backdrop-filter 0.4s;
+  }
+  nav.scrolled {
+    border-color: var(--border);
+    background: rgba(5,10,14,0.85);
+    backdrop-filter: blur(20px);
+  }
+  .nav-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem; font-weight: 300; letter-spacing: 0.12em;
+    color: var(--text); text-decoration: none;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .nav-logo span { color: var(--accent); }
+  .nav-links { display: flex; gap: 36px; list-style: none; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none;
+    font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase;
+    transition: color 0.3s; position: relative;
+  }
+  .nav-links a::after {
+    content: ''; position: absolute; bottom: -4px; left: 0;
+    width: 0; height: 1px; background: var(--accent);
+    transition: width 0.3s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+  .nav-links a:hover::after { width: 100%; }
+  .nav-cta {
+    background: transparent; border: 1px solid var(--accent);
+    color: var(--accent); font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase;
+    padding: 10px 24px; cursor: pointer;
+    transition: background 0.3s, color 0.3s;
+  }
+  .nav-cta:hover { background: var(--accent); color: var(--bg); }
+
+  /* ── HERO ── */
+  #hero {
+    position: relative; z-index: 1;
+    min-height: 100vh; display: flex; align-items: center;
+    padding: 0 48px;
+  }
+  .hero-inner { max-width: 760px; }
+
+  .hero-eyebrow {
+    font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 28px;
+    display: flex; align-items: center; gap: 16px;
+    opacity: 0; animation: fadeUp 0.8s 0.3s forwards;
+  }
+  .hero-eyebrow::before {
+    content: ''; width: 32px; height: 1px; background: var(--accent);
+  }
+
+  .hero-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(3.5rem, 8vw, 7rem);
+    font-weight: 300; line-height: 1.0;
+    letter-spacing: -0.01em;
+    opacity: 0; animation: fadeUp 0.9s 0.5s forwards;
+  }
+  .hero-title em { font-style: italic; color: var(--accent); }
+  .hero-title .line2 { display: block; color: var(--muted); font-size: 0.6em; letter-spacing: 0.05em; margin-top: 8px; }
+
+  .hero-desc {
+    margin-top: 32px; max-width: 440px;
+    font-size: 0.78rem; line-height: 1.9; color: var(--muted);
+    opacity: 0; animation: fadeUp 0.9s 0.7s forwards;
+  }
+
+  .hero-actions {
+    margin-top: 48px; display: flex; gap: 20px; align-items: center;
+    opacity: 0; animation: fadeUp 0.9s 0.9s forwards;
+  }
+  .btn-primary {
+    background: var(--accent); color: var(--bg);
+    border: none; font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+    padding: 16px 36px; cursor: pointer;
+    position: relative; overflow: hidden;
+    transition: transform 0.3s;
+  }
+  .btn-primary::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--gold); transform: translateX(-100%);
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .btn-primary:hover { transform: translateY(-2px); }
+  .btn-primary:hover::before { transform: translateX(0); }
+  .btn-primary span { position: relative; z-index: 1; }
+  .btn-ghost {
+    background: transparent; border: none;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase;
+    cursor: pointer; display: flex; align-items: center; gap: 10px;
+    transition: color 0.3s;
+  }
+  .btn-ghost:hover { color: var(--text); }
+  .btn-ghost .arrow { transition: transform 0.3s; }
+  .btn-ghost:hover .arrow { transform: translateX(5px); }
+
+  .hero-badge {
+    position: absolute; right: 80px; top: 50%;
+    transform: translateY(-50%);
+    opacity: 0; animation: fadeIn 1s 1.2s forwards;
+  }
+  .badge-ring {
+    width: 160px; height: 160px; border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    animation: rotateSlow 20s linear infinite;
+  }
+  .badge-ring::before {
+    content: '★ RATED 4.9 ★ PUDUCHERRY ★ TRUSTED ★';
+    position: absolute;
+    width: 100%; height: 100%;
+    font-size: 0.5rem; letter-spacing: 0.15em;
+    color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    /* circular text via SVG trick below */
+  }
+  .badge-svg { animation: rotateSlow 20s linear infinite; }
+  .badge-center {
+    position: absolute;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.2rem; color: var(--gold);
+    animation: rotateSlow 20s linear infinite reverse;
+  }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    position: relative; z-index: 1;
+    display: grid; grid-template-columns: repeat(4,1fr);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat {
+    padding: 40px 48px;
+    border-right: 1px solid var(--border);
+    opacity: 0; transform: translateY(20px);
+    transition: opacity 0.6s, transform 0.6s;
+  }
+  .stat.visible { opacity: 1; transform: none; }
+  .stat:last-child { border-right: none; }
+  .stat-num {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 3rem; font-weight: 300; color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label { font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+
+  /* ── SECTION SHARED ── */
+  section { position: relative; z-index: 1; }
+  .section-label {
+    font-size: 0.58rem; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-label::before { content: '//'; color: var(--muted); }
+  .section-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 300;
+    line-height: 1.1;
+  }
+
+  /* ── OFFERINGS ── */
+  #offerings { padding: 100px 48px; }
+  .offerings-header { margin-bottom: 64px; }
+  .offerings-grid {
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 1px;
+    background: var(--border);
+  }
+  .offering-card {
+    background: var(--bg); padding: 48px 40px;
+    position: relative; overflow: hidden;
+    transition: background 0.4s;
+  }
+  .offering-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; width: 100%; height: 2px;
+    background: var(--accent); transform: scaleX(0);
+    transform-origin: left; transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+  }
+  .offering-card:hover { background: var(--surface); }
+  .offering-card:hover::before { transform: scaleX(1); }
+  .offering-icon {
+    font-size: 2rem; margin-bottom: 24px;
+    display: block;
+    transition: transform 0.4s;
+  }
+  .offering-card:hover .offering-icon { transform: scale(1.2) rotate(5deg); }
+  .offering-num {
+    position: absolute; top: 40px; right: 40px;
+    font-size: 0.55rem; letter-spacing: 0.2em; color: var(--border);
+    transition: color 0.4s;
+  }
+  .offering-card:hover .offering-num { color: var(--muted); }
+  .offering-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.6rem; font-weight: 300; margin-bottom: 12px;
+  }
+  .offering-desc { font-size: 0.7rem; line-height: 1.8; color: var(--muted); }
+  .offering-tag {
+    margin-top: 28px; display: inline-block;
+    font-size: 0.55rem; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent);
+    padding: 4px 12px;
+  }
+
+  /* ── MARQUEE ── */
+  .marquee-wrap {
+    overflow: hidden; border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0; background: var(--surface);
+  }
+  .marquee-track {
+    display: flex; gap: 60px; width: max-content;
+    animation: marquee 22s linear infinite;
+  }
+  .marquee-item {
+    font-size: 0.62rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--muted); white-space: nowrap;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .marquee-item .dot { color: var(--accent); }
+
+  /* ── AQUARIUM FEATURE ── */
+  #aquarium { padding: 100px 48px; }
+  .aquarium-layout {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 80px;
+    align-items: center;
+  }
+  .aquarium-visual {
+    position: relative; aspect-ratio: 4/3;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .tank-canvas { width: 100%; height: 100%; display: block; }
+  .aquarium-info { display: flex; flex-direction: column; gap: 32px; }
+  .info-item {
+    padding: 24px 0; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    opacity: 0; transform: translateX(30px);
+    transition: opacity 0.6s, transform 0.6s;
+  }
+  .info-item.visible { opacity: 1; transform: none; }
+  .info-label { font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+  .info-value { font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; color: var(--accent); }
+
+  /* ── REVIEWS ── */
+  #reviews { padding: 100px 48px; }
+  .reviews-header { margin-bottom: 64px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .reviews-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; background: var(--border); }
+  .review-card {
+    background: var(--bg); padding: 40px;
+    transition: background 0.3s;
+    opacity: 0; transform: translateY(24px);
+    transition: opacity 0.6s, transform 0.6s, background 0.3s;
+  }
+  .review-card.visible { opacity: 1; transform: none; }
+  .review-card:hover { background: var(--surface); }
+  .review-stars { color: var(--gold); font-size: 0.8rem; letter-spacing: 4px; margin-bottom: 20px; }
+  .review-text { font-size: 0.72rem; line-height: 1.9; color: var(--muted); font-style: italic; }
+  .review-author {
+    margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);
+    font-size: 0.58rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent);
+  }
+
+  /* ── CONTACT / CTA ── */
+  #contact {
+    padding: 120px 48px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  #contact::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 100%, rgba(0,200,255,0.06), transparent);
+  }
+  .contact-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(3rem, 7vw, 6rem); font-weight: 300;
+    margin-bottom: 24px; line-height: 1;
+  }
+  .contact-sub { font-size: 0.72rem; color: var(--muted); margin-bottom: 48px; line-height: 1.8; }
+  .contact-details {
+    display: flex; gap: 60px; margin-top: 64px;
+    padding-top: 64px; border-top: 1px solid var(--border);
+    width: 100%; max-width: 800px; justify-content: center;
+  }
+  .contact-item { text-align: left; }
+  .contact-item-label { font-size: 0.58rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .contact-item-val { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--text); }
+  .contact-item-val a { color: var(--accent); text-decoration: none; }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 32px 48px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.58rem; letter-spacing: 0.12em; color: var(--muted);
+    position: relative; z-index: 1;
+  }
+
+  /* ── SCROLL INDICATOR ── */
+  .scroll-line {
+    position: fixed; top: 0; left: 0; height: 2px;
+    background: var(--accent); z-index: 200;
+    transition: width 0.1s linear;
+  }
+
+  /* ── KEYFRAMES ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+  @keyframes rotateSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes pulse { 0%,100% { opacity:0.4; } 50% { opacity:1; } }
+
+  /* ── MOBILE ── */
+  @media (max-width: 768px) {
+    nav { padding: 20px 24px; }
+    .nav-links { display: none; }
+    #hero, #offerings, #aquarium, #reviews, #contact { padding-left: 24px; padding-right: 24px; }
+    .hero-badge { display: none; }
+    .stats-bar { grid-template-columns: 1fr 1fr; }
+    .offerings-grid, .reviews-grid { grid-template-columns: 1fr; }
+    .aquarium-layout { grid-template-columns: 1fr; }
+    .contact-details { flex-direction: column; gap: 28px; }
+    footer { flex-direction: column; gap: 12px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div class="scroll-line" id="scrollLine"></div>
+
+<canvas id="ocean-canvas"></canvas>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">YM <span>&</span> Aquarium</a>
+  <ul class="nav-links">
+    <li><a href="#offerings">Offerings</a></li>
+    <li><a href="#aquarium">Aquarium</a></li>
+    <li><a href="#reviews">Reviews</a></li>
+    <li><a href="#contact">Visit</a></li>
+  </ul>
+  <button class="nav-cta">Call Now</button>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">Puducherry's Finest Pet Shop</div>
+    <h1 class="hero-title">
+      Where <em>life</em><br>finds its<br>
+      <span class="line2">home &amp; habitat</span>
+    </h1>
+    <p class="hero-desc">
+      Premium aquarium builds, exotic fish, birds, and all accessories — at honest prices. Every tank crafted with zero-leak silicone and extraordinary finish.
+    </p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})"><span>Explore Shop</span></button>
+      <button class="btn-ghost">See our fish <span class="arrow">→</span></button>
+    </div>
+  </div>
+
+  <!-- Badge -->
+  <div class="hero-badge">
+    <svg class="badge-svg" width="160" height="160" viewBox="0 0 160 160">
+      <defs>
+        <path id="circ" d="M 80,80 m -62,0 a 62,62 0 1,1 124,0 a 62,62 0 1,1 -124,0"/>
+      </defs>
+      <circle cx="80" cy="80" r="62" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <text font-size="8.5" fill="rgba(232,244,248,0.35)" font-family="DM Mono" letter-spacing="4">
+        <textPath href="#circ">★ RATED 4.9 ★ PUDUCHERRY ★ TRUSTED ★ </textPath>
+      </text>
+    </svg>
+    <div class="badge-center" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">4.9</div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stat"><div class="stat-num">4.9★</div><div class="stat-label">Google Rating</div></div>
+  <div class="stat"><div class="stat-num">5×2</div><div class="stat-label">Custom Tank Sizes (ft)</div></div>
+  <div class="stat"><div class="stat-num">100+</div><div class="stat-label">Species Available</div></div>
+  <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Passion for Pets</div></div>
+</div>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-track" id="marqueeTrack">
+    <div class="marquee-item">Freshwater Fish <span class="dot">✦</span></div>
+    <div class="marquee-item">Exotic Birds <span class="dot">✦</span></div>
+    <div class="marquee-item">Custom Aquariums <span class="dot">✦</span></div>
+    <div class="marquee-item">Pet Accessories <span class="dot">✦</span></div>
+    <div class="marquee-item">Fish Food & Supplies <span class="dot">✦</span></div>
+    <div class="marquee-item">Zero-Leak Silicone <span class="dot">✦</span></div>
+    <div class="marquee-item">Affordable Prices <span class="dot">✦</span></div>
+    <div class="marquee-item">Expert Guidance <span class="dot">✦</span></div>
+    <!-- duplicate for seamless -->
+    <div class="marquee-item">Freshwater Fish <span class="dot">✦</span></div>
+    <div class="marquee-item">Exotic Birds <span class="dot">✦</span></div>
+    <div class="marquee-item">Custom Aquariums <span class="dot">✦</span></div>
+    <div class="marquee-item">Pet Accessories <span class="dot">✦</span></div>
+    <div class="marquee-item">Fish Food & Supplies <span class="dot">✦</span></div>
+    <div class="marquee-item">Zero-Leak Silicone <span class="dot">✦</span></div>
+    <div class="marquee-item">Affordable Prices <span class="dot">✦</span></div>
+    <div class="marquee-item">Expert Guidance <span class="dot">✦</span></div>
+  </div>
+</div>
+
+<!-- OFFERINGS -->
+<section id="offerings">
+  <div class="offerings-header">
+    <div class="section-label">What We Offer</div>
+    <h2 class="section-title">Everything your<br>pet deserves</h2>
+  </div>
+  <div class="offerings-grid">
+    <div class="offering-card">
+      <span class="offering-num">01</span>
+      <span class="offering-icon">🐠</span>
+      <h3 class="offering-title">Exotic Fish</h3>
+      <p class="offering-desc">A curated collection of freshwater and tropical fish — healthy, vibrant, and ethically sourced at prices lower than anywhere in Pondicherry.</p>
+      <span class="offering-tag">Best Price</span>
+    </div>
+    <div class="offering-card">
+      <span class="offering-num">02</span>
+      <span class="offering-icon">🦜</span>
+      <h3 class="offering-title">Exotic Birds</h3>
+      <p class="offering-desc">Colourful, well-nurtured birds including parakeets, finches and more — with food and care accessories available on-site.</p>
+      <span class="offering-tag">Best Quality</span>
+    </div>
+    <div class="offering-card">
+      <span class="offering-num">03</span>
+      <span class="offering-icon">🪸</span>
+      <h3 class="offering-title">Custom Aquariums</h3>
+      <p class="offering-desc">Tanks built to your spec — 5×2×2 ft and beyond. Precision silicone sealing, no leaks, extraordinary finish. We handle every detail.</p>
+      <span class="offering-tag">Craftsmanship</span>
+    </div>
+    <div class="offering-card">
+      <span class="offering-num">04</span>
+      <span class="offering-icon">🛒</span>
+      <h3 class="offering-title">Accessories</h3>
+      <p class="offering-desc">Filters, lights, air pumps, décor, gravel and all the essentials. Everything in one stop, at genuinely affordable prices.</p>
+      <span class="offering-tag">One-Stop Shop</span>
+    </div>
+    <div class="offering-card">
+      <span class="offering-num">05</span>
+      <span class="offering-icon">🍖</span>
+      <h3 class="offering-title">Pet Food & Toys</h3>
+      <p class="offering-desc">Premium nutrition and enrichment products for every pet — from fish pellets and flakes to bird seeds and interactive toys.</p>
+      <span class="offering-tag">Premium</span>
+    </div>
+    <div class="offering-card">
+      <span class="offering-num">06</span>
+      <span class="offering-icon">💬</span>
+      <h3 class="offering-title">Expert Advice</h3>
+      <p class="offering-desc">The owner's hands-on guidance makes every purchase a learning experience. Setup help, care tips, and genuine after-sale support.</p>
+      <span class="offering-tag">Friendly</span>
+    </div>
+  </div>
+</section>
+
+<!-- AQUARIUM FEATURE -->
+<section id="aquarium">
+  <div class="aquarium-layout">
+    <div class="aquarium-visual">
+      <canvas id="tank-canvas" class="tank-canvas"></canvas>
+    </div>
+    <div class="aquarium-info">
+      <div class="section-label">Aquarium Craft</div>
+      <h2 class="section-title">Built to<br>perfection</h2>
+      <div class="info-item"><span class="info-label">Max Tank Size</span><span class="info-value">5 × 2 × 2 ft</span></div>
+      <div class="info-item"><span class="info-label">Silicone Seal</span><span class="info-value">Zero Leak</span></div>
+      <div class="info-item"><span class="info-label">Glass Handling</span><span class="info-value">Expert Care</span></div>
+      <div class="info-item"><span class="info-label">Finish</span><span class="info-value">Extraordinary</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- REVIEWS -->
+<section id="reviews">
+  <div class="reviews-header">
+    <div>
+      <div class="section-label">Customer Love</div>
+      <h2 class="section-title">What people say</h2>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:3.5rem;color:var(--gold)">4.9</div>
+      <div style="font-size:0.6rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted)">Google Reviews</div>
+    </div>
+  </div>
+  <div class="reviews-grid">
+    <div class="review-card">
+      <div class="review-stars">★★★★★</div>
+      <p class="review-text">"Super finished and responsible. 5×2×2 ft tank fully neat, no leakage. Great explanation, properly applied silicone. The tank became extraordinary. Well finished."</p>
+      <div class="review-author">Verified Customer</div>
+    </div>
+    <div class="review-card">
+      <div class="review-stars">★★★★★</div>
+      <p class="review-text">"Good pets & aquarium shop — low rate fish and birds compared to Pondicherry pet shops. Owner is very responsible and friendly."</p>
+      <div class="review-author">Local Buyer</div>
+    </div>
+    <div class="review-card">
+      <div class="review-stars">★★★★★</div>
+      <p class="review-text">"All pet accessories, toys and foods available at best price. Fishes and birds in best quality. The shop owner is more responsible and friendly with customers."</p>
+      <div class="review-author">Happy Customer</div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="section-label" style="justify-content:center">Visit Us</div>
+  <h2 class="contact-title">Come meet<br>your new friend</h2>
+  <p class="contact-sub">
+    Located on Pondicherry – Cuddalore Road, Thavalakuppam.<br>
+    Open daily — bring your questions, leave with joy.
+  </p>
+  <button class="btn-primary" onclick="window.open('tel:+918015221102')"><span>Call +91 80152 21102</span></button>
+
+  <div class="contact-details">
+    <div class="contact-item">
+      <div class="contact-item-label">Phone</div>
+      <div class="contact-item-val"><a href="tel:+918015221102">+91 80152 21102</a></div>
+    </div>
+    <div class="contact-item">
+      <div class="contact-item-label">Address</div>
+      <div class="contact-item-val">Pondicherry – Cuddalore Rd,<br>Thavalakuppam, Puducherry 605007</div>
+    </div>
+    <div class="contact-item">
+      <div class="contact-item-label">Rating</div>
+      <div class="contact-item-val" style="color:var(--gold)">4.9 / 5 ★</div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span>© 2025 YM Pets & Aquarium · Puducherry</span>
+  <span>Crafted with ♥ for pet lovers</span>
+</footer>
+
+<script>
+// ── CURSOR
+const cur = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px';});
+(function animRing(){rx+=(mx-rx)*0.12;ry+=(my-ry)*0.12;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(animRing);})();
+
+// ── SCROLL LINE
+const scrollLine = document.getElementById('scrollLine');
+window.addEventListener('scroll',()=>{
+  const p=(window.scrollY/(document.body.scrollHeight-window.innerHeight))*100;
+  scrollLine.style.width=p+'%';
+  const nav=document.getElementById('navbar');
+  nav.classList.toggle('scrolled',window.scrollY>40);
+});
+
+// ── INTERSECTION OBSERVER
+const io = new IntersectionObserver(entries=>{
+  entries.forEach((e,i)=>{
+    if(e.isIntersecting){
+      setTimeout(()=>e.target.classList.add('visible'),e.target.dataset.delay||0);
+    }
+  });
+},{threshold:0.15});
+document.querySelectorAll('.stat,.info-item,.review-card').forEach((el,i)=>{
+  el.dataset.delay=i*100;
+  io.observe(el);
+});
+
+// ── OCEAN CANVAS (background particles)
+const oc = document.getElementById('ocean-canvas');
+const octx = oc.getContext('2d');
+let W,H;
+function resizeOc(){W=oc.width=window.innerWidth;H=oc.height=window.innerHeight;}
+resizeOc(); window.addEventListener('resize',resizeOc);
+
+const particles=[];
+for(let i=0;i<80;i++){
+  particles.push({
+    x:Math.random()*1920,y:Math.random()*1080,
+    r:Math.random()*2+0.3,
+    vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.2,
+    a:Math.random()*Math.PI*2
+  });
+}
+function drawOcean(){
+  octx.clearRect(0,0,W,H);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.a+=0.008;
+    p.x=(p.x+W)%W; p.y=(p.y+H)%H;
+    octx.beginPath();
+    octx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    octx.fillStyle=`rgba(0,200,255,${0.3+0.3*Math.sin(p.a)})`;
+    octx.fill();
+  });
+  // wave lines
+  for(let w=0;w<3;w++){
+    octx.beginPath();
+    const off=Date.now()*0.0004*(w+1)*0.5;
+    for(let x=0;x<=W;x+=6){
+      const y=H*(0.3+w*0.2)+Math.sin(x*0.008+off)*18+Math.sin(x*0.02+off*1.3)*8;
+      x===0?octx.moveTo(x,y):octx.lineTo(x,y);
+    }
+    octx.strokeStyle=`rgba(0,200,255,${0.04-w*0.01})`;
+    octx.lineWidth=1; octx.stroke();
+  }
+  requestAnimationFrame(drawOcean);
+}
+drawOcean();
+
+// ── TANK CANVAS (fish animation)
+const tc = document.getElementById('tank-canvas');
+const tctx = tc.getContext('2d');
+function resizeTc(){tc.width=tc.offsetWidth;tc.height=tc.offsetHeight;}
+resizeTc(); window.addEventListener('resize',resizeTc);
+
+const fishColors=['#00e5ff','#c9a84c','#ff6b6b','#a8e6f0','#7fff7f','#ff9f40'];
+const fish=[];
+for(let i=0;i<12;i++){
+  fish.push({
+    x:Math.random()*400,y:Math.random()*300,
+    vx:(Math.random()-0.5)*1.2,vy:(Math.random()-0.5)*0.6,
+    size:8+Math.random()*10,
+    color:fishColors[i%fishColors.length],
+    tail:0,tailDir:1
+  });
+}
+const bubbles=[];
+for(let i=0;i<20;i++){
+  bubbles.push({x:Math.random()*400,y:Math.random()*300+100,r:Math.random()*4+2,vy:-0.3-Math.random()*0.5,a:Math.random()*Math.PI*2});
+}
+function drawFish(f,W,H){
+  tctx.save();
+  tctx.translate(f.x,f.y);
+  tctx.scale(f.vx<0?-1:1,1);
+  // body
+  tctx.beginPath();
+  tctx.ellipse(0,0,f.size,f.size*0.55,0,0,Math.PI*2);
+  tctx.fillStyle=f.color;
+  tctx.globalAlpha=0.9; tctx.fill();
+  // tail
+  const ts=Math.sin(f.tail)*f.size*0.5;
+  tctx.beginPath();
+  tctx.moveTo(-f.size*0.8,0);
+  tctx.lineTo(-f.size*1.4,ts); tctx.lineTo(-f.size*1.4,-ts);
+  tctx.closePath(); tctx.fill();
+  // eye
+  tctx.beginPath();
+  tctx.arc(f.size*0.45,f.size*-0.1,f.size*0.15,0,Math.PI*2);
+  tctx.fillStyle='#000'; tctx.globalAlpha=1; tctx.fill();
+  tctx.restore();
+}
+function animTank(){
+  const W=tc.width,H=tc.height;
+  // background gradient
+  const grad=tctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#050a0e'); grad.addColorStop(1,'#030d12');
+  tctx.fillStyle=grad; tctx.fillRect(0,0,W,H);
+  // subtle caustics
+  for(let i=0;i<5;i++){
+    const cx=W*0.1+i*W*0.2,cy=H*0.1+Math.sin(Date.now()*0.001+i)*H*0.05;
+    const rg=tctx.createRadialGradient(cx,cy,0,cx,cy,50);
+    rg.addColorStop(0,'rgba(0,200,255,0.04)'); rg.addColorStop(1,'transparent');
+    tctx.fillStyle=rg; tctx.fillRect(0,0,W,H);
+  }
+  // sand
+  tctx.fillStyle='rgba(201,168,76,0.15)';
+  tctx.fillRect(0,H-20,W,20);
+  // plants
+  for(let p=0;p<4;p++){
+    const px=W*0.1+p*W*0.27;
+    for(let l=0;l<3;l++){
+      const wave=Math.sin(Date.now()*0.001+p+l)*8;
+      tctx.beginPath();
+      tctx.moveTo(px,H-20);
+      tctx.quadraticCurveTo(px+wave+l*6,H-50-l*18,px+wave+l*4,H-80-l*20);
+      tctx.strokeStyle=`rgba(0,180,80,0.3)`;
+      tctx.lineWidth=2.5; tctx.stroke();
+    }
+  }
+  // bubbles
+  bubbles.forEach(b=>{
+    b.y+=b.vy; b.a+=0.03; b.x+=Math.sin(b.a)*0.4;
+    if(b.y<0){b.y=H-20;b.x=Math.random()*W;}
+    tctx.beginPath();
+    tctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+    tctx.strokeStyle='rgba(168,230,240,0.3)'; tctx.lineWidth=1; tctx.stroke();
+  });
+  // fish
+  fish.forEach(f=>{
+    f.x+=f.vx; f.y+=f.vy;
+    f.tail+=0.12*f.tailDir;
+    if(Math.abs(f.tail)>1) f.tailDir*=-1;
+    if(f.x<-20){f.x=W+10;} if(f.x>W+20){f.x=-10;}
+    if(f.y<10||f.y>H-30) f.vy*=-1;
+    drawFish(f,W,H);
+  });
+  // glass glare
+  const glare=tctx.createLinearGradient(0,0,W*0.3,0);
+  glare.addColorStop(0,'rgba(255,255,255,0.02)'); glare.addColorStop(1,'transparent');
+  tctx.fillStyle=glare; tctx.fillRect(0,0,W,H);
+  requestAnimationFrame(animTank);
+}
+animTank();
+</script>
+</body>
+</html>
